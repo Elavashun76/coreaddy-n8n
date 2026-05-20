@@ -1,0 +1,150 @@
+{
+  "name": "Agent 3 \u2014 Permit Scout (Monday 6 AM)",
+  "active": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Monday 6 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pull_permits",
+      "name": "Pull Nashville Permits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://data.nashville.gov/resource/3h5w-q8b7.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$where",
+              "value": "permit_type_description='BUILDING' AND permit_subtype_description IN('NEW','ADDITION') AND const_cost > 2000000 AND date_issued >= '{{ $now.minus(7, 'days').toISO() }}'"
+            },
+            {
+              "name": "$limit",
+              "value": "50"
+            },
+            {
+              "name": "$order",
+              "value": "const_cost DESC"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "filter_enrich",
+      "name": "Filter & Score Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const permits = $input.all().map(i => i.json);\n\nconst scored = permits.map(p => {\n  const cost = parseFloat(p.const_cost || 0);\n  const issuedDate = new Date(p.date_issued);\n  const agedays = Math.floor((Date.now() - issuedDate) / 86400000);\n  \n  // Temperature based on age (CO window = ~150-180 days from permit)\n  let temp = 'COLD';\n  if (agedays >= 130 && agedays <= 180) temp = 'THERMITE';\n  else if (agedays >= 90 && agedays < 130) temp = 'HOT';\n  else if (agedays >= 45 && agedays < 90) temp = 'WARM';\n  \n  // Score\n  let score = 0;\n  if (cost > 10000000) score += 40;\n  else if (cost > 5000000) score += 25;\n  else if (cost > 2000000) score += 10;\n  if (temp === 'THERMITE') score += 50;\n  else if (temp === 'HOT') score += 30;\n  else if (temp === 'WARM') score += 15;\n  \n  const type = (p.permit_subtype_description || '').toLowerCase();\n  const desc = (p.mapped_location_1?.human_address || p.address || 'Unknown');\n  \n  return {\n    address: desc,\n    cost: `$${(cost/1000000).toFixed(1)}M`,\n    type: p.permit_subtype_description,\n    issued: p.date_issued?.split('T')[0],\n    age_days: agedays,\n    temperature: temp,\n    score,\n    permit_num: p.permit_number,\n    contractor: p.applicant_name || 'Unknown'\n  };\n}).filter(p => p.score > 0).sort((a,b) => b.score - a.score).slice(0, 20);\n\nreturn scored.map(p => ({ json: p }));"
+      }
+    },
+    {
+      "id": "build_report",
+      "name": "Build Weekly Permit Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const leads = $input.all().map(i => i.json);\nconst thermite = leads.filter(l => l.temperature === 'THERMITE');\nconst hot = leads.filter(l => l.temperature === 'HOT');\nconst warm = leads.filter(l => l.temperature === 'WARM');\nconst cold = leads.filter(l => l.temperature === 'COLD');\n\nconst today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });\n\nconst renderRows = (leads) => leads.map(l => `\n<tr>\n  <td>${l.address}</td>\n  <td>${l.cost}</td>\n  <td>${l.issued}</td>\n  <td>${l.age_days}d</td>\n  <td>${l.contractor}</td>\n  <td style=\"font-weight:500;color:${l.temperature==='THERMITE'?'#f08080':l.temperature==='HOT'?'#f0aa40':'#7ec89a'}\">${l.temperature}</td>\n</tr>`).join('');\n\nconst html = `<!DOCTYPE html><html><head><style>\nbody{font-family:Arial,sans-serif;background:#0c0c0b;color:#f4f0e6;max-width:800px;margin:0 auto;padding:24px}\nh1{color:#c9a84c;font-size:24px}h3{color:#c9a84c;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin:20px 0 8px}\ntable{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px}\nth{background:#131310;color:#7a7870;padding:8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}\ntd{padding:8px;border-bottom:1px solid rgba(255,255,255,.04)}\n.summary{display:flex;gap:16px;margin:16px 0}\n.scard{background:#131310;border:1px solid rgba(255,255,255,.07);border-radius:4px;padding:12px 16px;flex:1;text-align:center}\n.scard .val{font-size:28px;font-weight:500;color:#c9a84c}\n.scard .lbl{font-size:11px;color:#7a7870;text-transform:uppercase;letter-spacing:.08em}\n</style></head><body>\n<h1>\ud83c\udfd7 Agent 3: Weekly Permit Report</h1>\n<p style=\"color:#7a7870;font-size:13px\">${today} \u00b7 Nashville Building Permits $2M+ \u00b7 Last 7 days</p>\n\n<div class=\"summary\">\n<div class=\"scard\"><div class=\"val\">${thermite.length}</div><div class=\"lbl\">Thermite</div></div>\n<div class=\"scard\"><div class=\"val\">${hot.length}</div><div class=\"lbl\">Hot</div></div>\n<div class=\"scard\"><div class=\"val\">${warm.length}</div><div class=\"lbl\">Warm</div></div>\n<div class=\"scard\"><div class=\"val\">${leads.length}</div><div class=\"lbl\">Total</div></div>\n</div>\n\n${thermite.length > 0 ? `<h3>\ud83d\udd34 Thermite \u2014 CO Window NOW (130\u2013180 days)</h3><table><tr><th>Address</th><th>Value</th><th>Issued</th><th>Age</th><th>Contractor</th><th>Temp</th></tr>${renderRows(thermite)}</table>` : ''}\n${hot.length > 0 ? `<h3>\ud83d\udfe0 Hot \u2014 Act This Week (90\u2013130 days)</h3><table><tr><th>Address</th><th>Value</th><th>Issued</th><th>Age</th><th>Contractor</th><th>Temp</th></tr>${renderRows(hot)}</table>` : ''}\n${warm.length > 0 ? `<h3>\ud83d\udfe1 Warm \u2014 Nurture (45\u201390 days)</h3><table><tr><th>Address</th><th>Value</th><th>Issued</th><th>Age</th><th>Contractor</th><th>Temp</th></tr>${renderRows(warm)}</table>` : ''}\n\n<p style=\"font-size:11px;color:#7a7870;margin-top:24px\">Source: data.nashville.gov \u00b7 Coreaddy Agent 3 \u00b7 Next run: Monday 6 AM</p>\n</body></html>`;\n\nreturn [{ json: { html, subject: `Agent 3: ${leads.length} Nashville permits \u2014 ${thermite.length} THERMITE, ${hot.length} HOT \u2014 ${today}`, to: 'elevateus76@gmail.com', lead_count: leads.length, thermite_count: thermite.length } }];"
+      }
+    },
+    {
+      "id": "send_report",
+      "name": "Email Permit Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Monday 6 AM": {
+      "main": [
+        [
+          {
+            "node": "Pull Nashville Permits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull Nashville Permits": {
+      "main": [
+        [
+          {
+            "node": "Filter & Score Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Score Leads": {
+      "main": [
+        [
+          {
+            "node": "Build Weekly Permit Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Weekly Permit Report": {
+      "main": [
+        [
+          {
+            "node": "Email Permit Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "53a93fafe65b4535"
+}

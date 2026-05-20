@@ -1,0 +1,177 @@
+{
+  "name": "Agent 4 \u2014 Social Media Scheduler",
+  "active": true,
+  "nodes": [
+    {
+      "id": "mon_twitter",
+      "name": "Monday 9 AM \u2014 Twitter Thread",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tue_instagram",
+      "name": "Tuesday 2 PM \u2014 Instagram Feed",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        280
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 14 * * 2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wed_tiktok",
+      "name": "Wednesday 5 PM \u2014 TikTok",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 17 * * 3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fri_stories",
+      "name": "Friday 6 PM \u2014 Instagram Stories",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        520
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * 5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "build_reminder",
+      "name": "Build Post Reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        340
+      ],
+      "parameters": {
+        "jsCode": "const platform = $input.first().json?.platform || 'Social';\nconst now = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });\n\nconst prompts = {\n  twitter: `POST NOW \u2014 Twitter/X Thread\\n\\nThread prompt: \"Most Nashville GCs don't realize ADA signage has a 4\u20138 week fabrication lead time. By the time they think about it, it's too late. Here's what the CO inspection actually checks \u2192 [thread]\"\\n\\nPost at: ${now}`,\n  instagram_feed: `POST NOW \u2014 Instagram Feed\\n\\nCaption prompt: Show a before/after: unreadable building directory vs clean ADA-compliant wayfinding. Caption: \"Your building's signage is either an asset or a liability. CO inspection doesn't care which you prefer.\"\\n\\nPost at: ${now}`,\n  tiktok: `POST NOW \u2014 TikTok\\n\\nVideo prompt: 60-second walkaround of a Nashville building showing 3 ADA signage violations that would fail inspection. Narrate each one. End with: \"If your CO date is in the next 90 days, DM me.\"\\n\\nPost at: ${now}`,\n  instagram_stories: `POST NOW \u2014 Instagram Stories\\n\\nStory prompt: Poll \u2014 \"Does your GC handle ADA signage or leave it to you?\" Options: GC handles it / Left to me / What's ADA signage?\\n\\nPost at: ${now}`\n};\n\nconst trigger = $node['Monday 9 AM \u2014 Twitter Thread'] ? 'twitter' :\n  $node['Tuesday 2 PM \u2014 Instagram Feed'] ? 'instagram_feed' :\n  $node['Wednesday 5 PM \u2014 TikTok'] ? 'tiktok' : 'instagram_stories';\n\nreturn [{ json: {\n  subject: `Agent 4: ${platform} post due NOW`,\n  to: 'elevateus76@gmail.com',\n  html: `<div style='font-family:Arial;background:#0c0c0b;color:#f4f0e6;padding:24px;max-width:500px'><h2 style='color:#c9a84c'>\ud83d\udcf1 Agent 4: Post Due Now</h2><pre style='background:#131310;padding:16px;border-radius:4px;color:#f4f0e6;font-size:13px;white-space:pre-wrap'>${prompts[trigger] || prompts.twitter}</pre><p style='font-size:11px;color:#7a7870'>Coreaddy Agent 4 \u00b7 Monitor DMs after posting</p></div>`\n} }];"
+      }
+    },
+    {
+      "id": "send_reminder",
+      "name": "Send Post Reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        340
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Monday 9 AM \u2014 Twitter Thread": {
+      "main": [
+        [
+          {
+            "node": "Build Post Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tuesday 2 PM \u2014 Instagram Feed": {
+      "main": [
+        [
+          {
+            "node": "Build Post Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wednesday 5 PM \u2014 TikTok": {
+      "main": [
+        [
+          {
+            "node": "Build Post Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Friday 6 PM \u2014 Instagram Stories": {
+      "main": [
+        [
+          {
+            "node": "Build Post Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Post Reminder": {
+      "main": [
+        [
+          {
+            "node": "Send Post Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "6c526737be9941ef"
+}

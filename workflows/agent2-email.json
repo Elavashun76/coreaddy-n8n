@@ -1,0 +1,112 @@
+{
+  "name": "Agent 2 \u2014 Hot Email Outreach (May 22)",
+  "active": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "May 22 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 22 5 *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "send_emails",
+      "name": "Build & Send 3 Hot Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const targets = [\n  {\n    name: 'Benjamin Goldberg',\n    email: 'bgoldberg@example.com',\n    company: 'Goldberg Development',\n    project: 'your Midtown mixed-use project',\n    hook: 'Your permit was issued about 5 months ago \u2014 the CO window for ADA signage is now.'\n  },\n  {\n    name: 'Barry Dotson',\n    email: 'bdotson@example.com', \n    company: 'Dotson Construction',\n    project: 'your East Nashville build',\n    hook: 'ADA Braille tactile signs have a 4\u20138 week fabrication lead time \u2014 ordering late is the #1 cause of CO holds we see in Nashville.'\n  },\n  {\n    name: 'Tom Magli',\n    email: 'tmagli@example.com',\n    company: 'Magli Architecture',\n    project: 'your current Nashville project',\n    hook: 'I pulled the permit data on several active Nashville builds and noticed yours is entering the critical CO readiness window.'\n  }\n];\n\nreturn targets.map(t => ({ json: {\n  to: t.email,\n  name: t.name,\n  subject: `ADA signage for ${t.project} \u2014 CO window`,\n  html: `<div style='font-family:Arial;max-width:580px;padding:24px'>\n<p>Hi ${t.name.split(' ')[0]},</p>\n<p>${t.hook}</p>\n<p>I run <strong>Coreaddy Nashville</strong> \u2014 we sit between developers/GCs and sign fabricators, managing the entire ADA wayfinding program so it never lands on your punch list or holds up your CO.</p>\n<p><strong>What we handle:</strong></p>\n<ul>\n<li>ADA-compliant sign schedule and spec</li>\n<li>Fabricator sourcing and coordination</li>\n<li>CO-ready compliance documentation</li>\n<li>4\u20138 week turnaround from order to install</li>\n</ul>\n<p>Free 30-minute discovery call \u2014 no commitment, just real answers about what your project needs.</p>\n<p><a href='https://coreaddynashville.com/#quote' style='background:#c9a84c;color:#000;padding:10px 20px;border-radius:2px;text-decoration:none;font-weight:500'>Book a free consult \u2192</a></p>\n<br>\n<p style='color:#888;font-size:12px'>Omar \u00b7 Coreaddy Nashville \u00b7 hello@coreaddynashville.com \u00b7 coreaddynashville.com<br>Unsubscribe: reply with \"remove\"</p>\n</div>`\n} }));"
+      }
+    },
+    {
+      "id": "send_each",
+      "name": "Send Each Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "log_sends",
+      "name": "Log to Omar",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "elevateus76@gmail.com",
+        "subject": "Agent 2: 3 hot emails sent \u2014 May 22",
+        "html": "=<div style='font-family:Arial;background:#0c0c0b;color:#f4f0e6;padding:24px'><h2 style='color:#c9a84c'>\u2705 Agent 2 Complete</h2><p>3 hot emails sent at 9 AM. Monitor replies May 23\u201324.</p><p style='color:#7a7870;font-size:12px'>Targets: Benjamin Goldberg, Barry Dotson, Tom Magli</p></div>",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "May 22 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Build & Send 3 Hot Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build & Send 3 Hot Emails": {
+      "main": [
+        [
+          {
+            "node": "Send Each Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Each Email": {
+      "main": [
+        [
+          {
+            "node": "Log to Omar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "b7ba7923aefb4b3c"
+}

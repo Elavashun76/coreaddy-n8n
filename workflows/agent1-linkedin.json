@@ -1,0 +1,81 @@
+{
+  "name": "Agent 1 \u2014 LinkedIn DM Tracker",
+  "active": true,
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "DM Send Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agent1-dm",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "webhookId": "agent1-linkedin-dm"
+    },
+    {
+      "id": "log_dm",
+      "name": "Log DM + Build Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst ts = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });\n\n// Build DM templates for the 4 targets\nconst targets = [\n  { name: 'Jon Faill', role: 'GC / Project Executive', hook: 'I noticed your project at [address] is about 5 months into permit \u2014 wanted to connect before the CO window gets tight.' },\n  { name: 'Max Goldberg', role: 'Developer', hook: 'Saw the permit pull on your Gulch project \u2014 ADA wayfinding is usually the last thing ordered and the first thing that holds up CO.' },\n  { name: 'Shane Douglas', role: 'Architect', hook: 'Your firm has a few active permits hitting the 150-day mark \u2014 happy to put together a compliant sign schedule if it helps your team.' },\n  { name: 'Antonio Compton', role: 'GC', hook: 'Noticed your active Nashville project \u2014 Coreaddy handles ADA signage coordination for GCs so it never hits your punch list.' }\n];\n\nconst target = targets.find(t => t.name === data.name) || { name: data.name, role: data.role || 'Unknown', hook: data.message || 'Nashville ADA wayfinding outreach' };\n\nconst dmText = `Hi ${target.name.split(' ')[0]}, ${target.hook} I run Coreaddy Nashville \u2014 we sit between GCs/developers and sign fabricators and make sure everything is CO-ready. Worth a quick call? \u2014 Omar`;\n\nreturn [{ json: {\n  name: target.name,\n  role: target.role,\n  dm_text: dmText,\n  sent_at: ts,\n  status: 'SENT',\n  follow_up_date: new Date(Date.now() + 2*86400000).toLocaleDateString(),\n  subject: `Agent 1: DM sent to ${target.name}`,\n  to: 'elevateus76@gmail.com'\n} }];"
+      }
+    },
+    {
+      "id": "send_confirmation",
+      "name": "Email DM Confirmation",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "html": "=<div style='font-family:Arial;background:#0c0c0b;color:#f4f0e6;padding:24px;max-width:500px'><h2 style='color:#c9a84c'>\u2705 LinkedIn DM Sent</h2><p><strong>To:</strong> {{ $json.name }} ({{ $json.role }})</p><p><strong>Sent:</strong> {{ $json.sent_at }}</p><p><strong>Follow-up date:</strong> {{ $json.follow_up_date }}</p><hr style='border-color:rgba(255,255,255,.1)'><p style='font-size:13px;color:#7a7870'><strong>DM text sent:</strong></p><p style='font-size:13px;background:#131310;padding:12px;border-radius:4px'>{{ $json.dm_text }}</p><p style='font-size:11px;color:#7a7870;margin-top:16px'>Coreaddy Agent 1 \u00b7 Monitor LinkedIn for replies May 19\u201320</p></div>",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "DM Send Webhook": {
+      "main": [
+        [
+          {
+            "node": "Log DM + Build Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log DM + Build Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Email DM Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "7e982a6d516340c0"
+}

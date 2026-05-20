@@ -1,0 +1,28 @@
+version: '3.8'
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=omar
+      - N8N_BASIC_AUTH_PASSWORD=Coreaddy2026!
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://YOUR_RAILWAY_URL.up.railway.app
+      - GENERIC_TIMEZONE=America/Chicago
+      - TZ=America/Chicago
+      - N8N_EMAIL_MODE=smtp
+      - N8N_SMTP_HOST=smtp.gmail.com
+      - N8N_SMTP_PORT=465
+      - N8N_SMTP_SSL=true
+      - N8N_SMTP_USER=elevateus76@gmail.com
+      - N8N_SMTP_PASS=YOUR_GMAIL_APP_PASSWORD
+      - N8N_SMTP_SENDER=elevateus76@gmail.com
+    volumes:
+      - n8n_data:/home/node/.n8n
+volumes:
+  n8n_data:

@@ -1,0 +1,84 @@
+{
+  "name": "Agent 5 \u2014 Community Outreach (Mon/Wed/Fri)",
+  "active": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Mon/Wed/Fri 10 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1,3,5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "build_prompts",
+      "name": "Build Community Post Prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const day = new Date().getDay();\nconst today = new Date().toLocaleDateString('en-US', { weekday: 'long' });\n\nconst redditPosts = [\n  { sub: 'r/nashville', prompt: 'Post: \"Nashville GCs \u2014 what\\'s your process for ADA signage coordination? Asking because it\\'s the most common CO hold we see.\" (value-add, starts conversation)' },\n  { sub: 'r/Architecture', prompt: 'Answer 2-3 questions about wayfinding or ADA compliance. Look for \"how do I...\" posts about building signage, CO inspections, or accessibility.' },\n  { sub: 'r/CommercialRealEstate', prompt: 'Post: \"Anyone dealt with ADA signage holding up a Nashville CO? Here\\'s what we\\'ve seen and how to avoid it \u2192\" (share insight, offer help)' }\n];\n\nconst fbGroups = [\n  'Nashville Contractors & Builders Network',\n  'Nashville Commercial Real Estate',\n  'AEC Nashville'\n];\n\nconst slackChannels = [\n  'Nashville AEC Slack \u2014 #general',\n  'Built in Nashville \u2014 #contractors',\n  'Nashville Tech & Construction'\n];\n\nconst html = `<div style='font-family:Arial;background:#0c0c0b;color:#f4f0e6;padding:24px;max-width:600px'>\n<h2 style='color:#c9a84c'>\ud83c\udf10 Agent 5: Community Tasks \u2014 ${today}</h2>\n\n<h3 style='color:#c9a84c;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:16px 0 8px'>Reddit (2\u20133 posts)</h3>\n${redditPosts.map(r => `<div style='background:#131310;padding:12px;border-radius:4px;margin-bottom:8px;font-size:13px'><strong style='color:#c9a84c'>${r.sub}</strong><br>${r.prompt}</div>`).join('')}\n\n<h3 style='color:#c9a84c;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:16px 0 8px'>Facebook Groups (2\u20133 posts)</h3>\n<div style='background:#131310;padding:12px;border-radius:4px;font-size:13px'>\n${fbGroups.map(g => `\u2022 Post in: <strong>${g}</strong>`).join('<br>')}<br><br>\nPost angle: \"Working on ADA wayfinding for Nashville builds \u2014 anyone have questions about the CO signage checklist? Happy to share what we\\'ve learned.\"\n</div>\n\n<h3 style='color:#c9a84c;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:16px 0 8px'>Slack (3\u20135 contributions)</h3>\n<div style='background:#131310;padding:12px;border-radius:4px;font-size:13px'>\n${slackChannels.map(s => `\u2022 ${s}`).join('<br>')}<br><br>\nAngle: Answer questions, offer value, don't pitch directly. End responses with \"DM me if you need a CO signage checklist.\"\n</div>\n\n<p style='font-size:11px;color:#7a7870;margin-top:20px'>Log warm leads in LEAD_TRACKER \u00b7 Coreaddy Agent 5</p>\n</div>`;\n\nreturn [{ json: { html, subject: `Agent 5: Community tasks due \u2014 ${today}`, to: 'elevateus76@gmail.com' } }];"
+      }
+    },
+    {
+      "id": "send_tasks",
+      "name": "Send Community Task List",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "elevateus76@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mon/Wed/Fri 10 AM": {
+      "main": [
+        [
+          {
+            "node": "Build Community Post Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Community Post Prompts": {
+      "main": [
+        [
+          {
+            "node": "Send Community Task List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "fe2f5d8189784d93"
+}
